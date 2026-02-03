@@ -1,0 +1,1568 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DOOM CLOCK — MORTAL REALM</title>
+  <style>
+    :root{
+      --bg0:#030307;
+      --bg2:#0a0a18;
+
+      --ink: rgba(255,255,255,.92);
+
+      --cyan: rgba(120,255,224,.95);
+      --cyan2: rgba(120,255,224,.35);
+
+      --blood: rgba(255,52,52,.95);
+      --blood2: rgba(255,52,52,.22);
+
+      --gold: rgba(255,195,95,.95);
+      --gold2: rgba(255,195,95,.25);
+
+      --shadow: 0 28px 90px rgba(0,0,0,.74);
+      --glass: rgba(10,10,18,.55);
+      --glass2: rgba(10,10,18,.30);
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      background:
+        radial-gradient(1100px 800px at 50% 40%, rgba(120,255,224,.08) 0%, rgba(0,0,0,0) 60%),
+        radial-gradient(900px 700px at 55% 55%, rgba(255,52,52,.07) 0%, rgba(0,0,0,0) 62%),
+        radial-gradient(1200px 900px at 50% 85%, rgba(255,195,95,.05) 0%, rgba(0,0,0,0) 60%),
+        linear-gradient(180deg, var(--bg2) 0%, var(--bg0) 55%, #000 100%);
+      color: var(--ink);
+      font-family: ui-serif, "Georgia", "Times New Roman", Times, serif;
+      overflow:hidden;
+    }
+
+    /* Doom state */
+    body.doomStarted{
+      background:
+        radial-gradient(900px 700px at 50% 35%, rgba(255,52,52,.14) 0%, rgba(0,0,0,0) 62%),
+        radial-gradient(1200px 900px at 50% 70%, rgba(120,255,224,.10) 0%, rgba(0,0,0,0) 65%),
+        linear-gradient(180deg, #12000a 0%, #020205 55%, #000 100%);
+    }
+
+    /* Dust */
+    body::before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background-image:
+        radial-gradient(circle at 22% 35%, rgba(255,255,255,.08) 0 1px, transparent 2px),
+        radial-gradient(circle at 68% 22%, rgba(255,255,255,.06) 0 1px, transparent 2px),
+        radial-gradient(circle at 45% 75%, rgba(255,255,255,.05) 0 1px, transparent 2px),
+        radial-gradient(circle at 12% 82%, rgba(255,255,255,.04) 0 1px, transparent 2px);
+      background-size: 240px 240px;
+      opacity:.35;
+      mix-blend-mode: overlay;
+      filter: blur(.1px);
+      animation: drift 18s linear infinite;
+    }
+    @keyframes drift{
+      0%{ transform: translate3d(0,0,0); }
+      100%{ transform: translate3d(-90px, -60px, 0); }
+    }
+
+    .scanlines{
+      position:fixed; inset:0;
+      pointer-events:none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.020),
+        rgba(255,255,255,0.020) 1px,
+        rgba(0,0,0,0) 3px,
+        rgba(0,0,0,0) 7px
+      );
+      opacity:.11;
+    }
+
+    canvas#bg, canvas#fx{
+      position:fixed; inset:0;
+      width:100%; height:100%;
+      pointer-events:none;
+    }
+    canvas#bg{ z-index: 0; opacity: .95; }
+    canvas#fx{ z-index: 4; opacity: 0; transition: opacity .7s ease; }
+
+    .wrap{
+      position:relative;
+      z-index:2;
+      height:100%;
+      display:grid;
+      place-items:center;
+      padding: 10px;
+      box-sizing:border-box;
+      transform: translateZ(0);
+    }
+
+    /* Just the clock: no footer/top bars */
+    .monolith{
+      width: min(820px, 92vw);
+      border-radius: 30px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(10,10,18,.50) 0%, rgba(10,10,18,.26) 100%);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      overflow:hidden;
+      position:relative;
+      transform: translateZ(0);
+      padding: 22px 18px;
+    }
+
+    .monolith::before{
+      content:"";
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(800px 420px at 50% 0%, rgba(120,255,224,.10) 0%, rgba(0,0,0,0) 62%),
+        radial-gradient(900px 520px at 50% 110%, rgba(255,52,52,.10) 0%, rgba(0,0,0,0) 64%);
+      opacity:.55;
+      pointer-events:none;
+    }
+
+    .ringWrap{
+      display:grid;
+      place-items:center;
+    }
+
+    .ring{
+      width:min(640px, 86vw);
+      aspect-ratio: 1/1;
+      border-radius: 999px;
+      position:relative;
+      display:grid;
+      place-items:center;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0,0,0,.0) 0 45%, rgba(255,255,255,.04) 46% 47%, rgba(0,0,0,0) 48%),
+        radial-gradient(circle at 50% 50%, rgba(0,0,0,.0) 0 60%, rgba(120,255,224,.08) 61% 62%, rgba(0,0,0,0) 63%);
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow:
+        0 0 50px rgba(120,255,224,.06),
+        inset 0 0 60px rgba(0,0,0,.55);
+      overflow:hidden;
+      transform: translateZ(0);
+    }
+
+    /* Round countdown ring (FULL -> EMPTY) */
+    .progressRing{
+      position:absolute;
+      inset: 5.6%;
+      pointer-events:none;
+      opacity: .95;
+      transform: rotate(-90deg);
+      filter: drop-shadow(0 0 14px rgba(120,255,224,.12));
+    }
+    .progressRing .track{ stroke: rgba(255,255,255,.08); }
+    .progressRing .prog{
+      stroke: rgba(120,255,224,.78);
+      filter: drop-shadow(0 0 10px rgba(120,255,224,.16));
+      transition: stroke .25s ease, opacity .25s ease;
+    }
+    body.fraying .progressRing .prog{
+      stroke: rgba(255,195,95,.90);
+      filter: drop-shadow(0 0 18px rgba(255,195,95,.20));
+      animation: ringPulse .6s infinite ease-in-out;
+    }
+    body.doomStarted .progressRing .prog{
+      stroke: rgba(255,52,52,.92);
+      filter: drop-shadow(0 0 26px rgba(255,52,52,.20));
+      opacity: 1;
+    }
+    @keyframes ringPulse{
+      0%,100%{ transform: rotate(-90deg) scale(1); }
+      50%{ transform: rotate(-90deg) scale(1.01); }
+    }
+
+    .runes{
+      position:absolute; inset: 6%;
+      border-radius:999px;
+      opacity: .78;
+      filter: drop-shadow(0 0 18px rgba(120,255,224,.08));
+      animation: slowSpin 120s linear infinite;
+      pointer-events:none;
+    }
+    @keyframes slowSpin{ to{ transform: rotate(360deg); } }
+    .runesText{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      fill: rgba(255,255,255,.42);
+      letter-spacing: 2px;
+    }
+
+    .inner{
+      width: 68%;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,.10);
+      background:
+        radial-gradient(420px 260px at 50% 30%, rgba(120,255,224,.09), rgba(0,0,0,0) 70%),
+        radial-gradient(500px 300px at 50% 90%, rgba(255,52,52,.08), rgba(0,0,0,0) 70%),
+        rgba(0,0,0,.20);
+      box-shadow:
+        inset 0 0 50px rgba(0,0,0,.60),
+        0 12px 44px rgba(0,0,0,.55);
+      padding: 18px 18px 14px 18px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: 10px;
+      position:relative;
+      z-index: 2;
+    }
+
+    .statusRow{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      color: rgba(255,255,255,.62);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      font-size: 11px;
+      user-select:none;
+    }
+    .orb{
+      width:10px; height:10px;
+      border-radius:999px;
+      background: var(--cyan);
+      box-shadow: 0 0 18px rgba(120,255,224,.22);
+    }
+
+    body.fraying .big{
+      animation: frayText .35s infinite linear;
+      text-shadow: 0 0 40px rgba(255,195,95,.10);
+    }
+    @keyframes frayText{
+      0%{ transform: translate(0,0); }
+      20%{ transform: translate(1px,-1px); }
+      40%{ transform: translate(-1px,1px); }
+      60%{ transform: translate(1px,1px); }
+      80%{ transform: translate(-1px,-1px); }
+      100%{ transform: translate(0,0); }
+    }
+
+    .big{
+      font-variant-numeric: tabular-nums;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      font-weight: 900;
+      letter-spacing: .12em;
+      line-height: 1;
+      font-size: clamp(34px, 6.5vw, 86px);
+      text-shadow: 0 0 40px rgba(255,255,255,.06);
+      user-select:none;
+      transform: translateZ(0);
+    }
+
+    .sub{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:center;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color: rgba(255,255,255,.58);
+      text-transform: uppercase;
+      letter-spacing:.14em;
+      font-size: 11px;
+      user-select:none;
+    }
+    .chip{
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.18);
+      padding: 8px 10px;
+      border-radius: 999px;
+    }
+    .chip b{ color: rgba(255,255,255,.90); letter-spacing:.08em; }
+
+    /* Ritual modal */
+    .modal{
+      position:fixed; inset:0;
+      z-index: 9;
+      display:none;
+      place-items:center;
+      background: rgba(0,0,0,.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .modal.active{ display:grid; }
+
+    .altar{
+      width: min(700px, 92vw);
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,.12);
+      background:
+        radial-gradient(700px 320px at 50% 0%, rgba(120,255,224,.10), rgba(0,0,0,0) 65%),
+        radial-gradient(700px 420px at 50% 110%, rgba(255,52,52,.10), rgba(0,0,0,0) 70%),
+        rgba(10,10,18,.72);
+      box-shadow: 0 30px 100px rgba(0,0,0,.75);
+      padding: 18px;
+    }
+
+    .altarHead{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+    }
+    .altarHead h2{
+      margin:0;
+      font-size: 12px;
+      letter-spacing:.30em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,.70);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    .altarHead p{
+      margin:8px 0 0 0;
+      color: rgba(255,255,255,.52);
+      font-size: 12px;
+      letter-spacing:.06em;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      padding-top: 14px;
+    }
+    @media (max-width: 680px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    .field{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .label{
+      color: rgba(255,255,255,.58);
+      font-size: 11px;
+      letter-spacing:.18em;
+      text-transform: uppercase;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    input, select{
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.25);
+      color: rgba(255,255,255,.88);
+      padding: 12px 12px;
+      border-radius: 16px;
+      outline:none;
+      font-size: 14px;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      box-shadow: inset 0 0 22px rgba(0,0,0,.35);
+    }
+    input:focus, select:focus{
+      border-color: rgba(120,255,224,.28);
+      box-shadow: 0 0 0 3px rgba(120,255,224,.10), inset 0 0 22px rgba(0,0,0,.35);
+    }
+    input[type="number"]{ width: 180px; }
+    .doomCodeBox{
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.28);
+      border-radius: 18px;
+      padding: 14px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      box-shadow: inset 0 0 22px rgba(0,0,0,.35);
+    }
+    .doomCodeInputs{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+    }
+    .doomCodeInput{
+      width:82px;
+      text-align:center;
+      letter-spacing:.22em;
+      font-size:18px;
+      font-variant-numeric: tabular-nums;
+    }
+    .doomCodeInput::placeholder{
+      color: rgba(255,255,255,.28);
+    }
+    .doomCodeMessage{
+      color: rgba(255,255,255,.58);
+      font-size:12px;
+      letter-spacing:.08em;
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .doomCodeInput.complete{
+      border-color: rgba(120,255,224,.35);
+      box-shadow: 0 0 16px rgba(120,255,224,.12);
+    }
+    .doomCodeInput.active{
+      border-color: rgba(255,195,95,.45);
+      box-shadow: 0 0 18px rgba(255,195,95,.16);
+    }
+    .doomCodeInline{
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .doomCodeInlineTitle{
+      color: rgba(255,255,255,.55);
+      font-size: 11px;
+      letter-spacing:.18em;
+      text-transform: uppercase;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      margin-bottom: 10px;
+    }
+    .fieldHint{
+      color: rgba(255,255,255,.45);
+      font-size: 11px;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      letter-spacing:.04em;
+      text-transform: none;
+      line-height:1.4;
+    }
+
+    .modalActions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,.10);
+      margin-top: 14px;
+    }
+    .btn{
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.20);
+      color: rgba(255,255,255,.80);
+      padding: 10px 12px;
+      border-radius: 16px;
+      cursor:pointer;
+      transition: transform .08s ease, filter .15s ease, border-color .15s ease;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      letter-spacing:.08em;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    .btn:hover{ border-color: rgba(255,255,255,.18); filter:brightness(1.06); }
+    .btn:active{ transform: translateY(1px) scale(.99); }
+    .btn.primary{
+      border-color: rgba(120,255,224,.25);
+      box-shadow: 0 0 26px rgba(120,255,224,.10);
+    }
+    .btn.danger{
+      border-color: rgba(255,52,52,.25);
+      box-shadow: 0 0 26px rgba(255,52,52,.08);
+    }
+
+    /* End overlay */
+    .end{
+      position:fixed; inset:0;
+      z-index: 8;
+      display:none;
+      place-items:center;
+      pointer-events:none;
+    }
+    .end.active{ display:grid; }
+
+    .endBox{
+      width: min(780px, 92vw);
+      border-radius: 30px;
+      border: 1px solid rgba(255,52,52,.22);
+      background:
+        radial-gradient(900px 480px at 50% 25%, rgba(255,52,52,.20), rgba(0,0,0,0) 65%),
+        radial-gradient(900px 600px at 50% 110%, rgba(120,255,224,.12), rgba(0,0,0,0) 70%),
+        rgba(0,0,0,.52);
+      box-shadow: 0 40px 120px rgba(0,0,0,.80), 0 0 80px rgba(255,52,52,.10);
+      padding: 26px 22px;
+      text-align:center;
+      transform: translateZ(0);
+    }
+
+    .endTitle{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      font-weight: 1000;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+      font-size: clamp(26px, 5.6vw, 74px);
+      text-shadow: 0 0 60px rgba(255,52,52,.22);
+      position:relative;
+      display:inline-block;
+      user-select:none;
+    }
+
+    .glitch::before,
+    .glitch::after{
+      content: attr(data-text);
+      position:absolute;
+      left:0; top:0;
+      width:100%;
+      overflow:hidden;
+      mix-blend-mode: screen;
+      opacity:.9;
+      pointer-events:none;
+    }
+    .glitch::before{
+      transform: translate(-2px, -1px);
+      color: rgba(120,255,224,.90);
+      animation: gTop 1.05s infinite linear alternate-reverse;
+    }
+    .glitch::after{
+      transform: translate(2px, 1px);
+      color: rgba(255,195,95,.90);
+      animation: gBot .92s infinite linear alternate-reverse;
+    }
+    @keyframes gTop{
+      0%{ clip-path: inset(0 0 78% 0); }
+      25%{ clip-path: inset(0 0 55% 0); }
+      50%{ clip-path: inset(0 0 68% 0); }
+      75%{ clip-path: inset(0 0 42% 0); }
+      100%{ clip-path: inset(0 0 74% 0); }
+    }
+    @keyframes gBot{
+      0%{ clip-path: inset(80% 0 0 0); }
+      25%{ clip-path: inset(62% 0 0 0); }
+      50%{ clip-path: inset(70% 0 0 0); }
+      75%{ clip-path: inset(45% 0 0 0); }
+      100%{ clip-path: inset(66% 0 0 0); }
+    }
+
+    .endSub{
+      margin: 14px 0 0 0;
+      color: rgba(255,255,255,.74);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      font-size: 12px;
+      user-select:none;
+    }
+
+    .chant{
+      margin: 16px auto 0 auto;
+      max-width: 62ch;
+      color: rgba(255,255,255,.56);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: .10em;
+      font-size: 12px;
+      line-height: 1.5;
+      user-select:none;
+      white-space: pre-wrap;
+    }
+
+    .shake{
+      animation: shake .16s infinite linear;
+    }
+    @keyframes shake{
+      0%{ transform: translate(0,0) rotate(0); }
+      20%{ transform: translate(2px,-1px) rotate(.12deg); }
+      40%{ transform: translate(-2px,1px) rotate(-.10deg); }
+      60%{ transform: translate(1px,2px) rotate(.08deg); }
+      80%{ transform: translate(-1px,-2px) rotate(-.06deg); }
+      100%{ transform: translate(0,0) rotate(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="scanlines"></div>
+  <canvas id="bg"></canvas>
+  <canvas id="fx"></canvas>
+
+  <div class="wrap">
+    <div class="monolith" id="monolith">
+      <div class="ringWrap">
+        <div class="ring" id="ringClickable" title="Double-click or press R to inscribe doom">
+          <!-- ROUND COUNTDOWN RING (FULL -> EMPTY) -->
+          <svg class="progressRing" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="1.7"/>
+            <circle class="prog" id="ringProg" cx="50" cy="50" r="46" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+
+          <!-- Runic ring -->
+          <svg class="runes" viewBox="0 0 100 100" aria-hidden="true">
+            <defs>
+              <path id="circlePath" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0" />
+            </defs>
+            <text class="runesText" font-size="5.2">
+              <textPath href="#circlePath" startOffset="0%">
+                ⟟⍜⍀⟒⎎⍀⏃⎍⍜⎐   ⋏⍜⏁ ⏃ ⎅⍜⍜⍀ — ⏁⊑⟒ ⎐⟒⟟⌰ ⟟⌇ ⏁⊑⟟⋏   ⋔⍜⍀⏁⏃⌰ ⍀⟒⏃⌰⋔ ⟟⌇ ⏃ ⌇⟟⎅⟒ ⟒⎎⎎⟒☊⏁
+              </textPath>
+            </text>
+          </svg>
+
+          <div class="inner">
+            <div class="statusRow">
+              <div class="orb" id="orb"></div>
+              <div id="status">AWAITING THE HOUR</div>
+            </div>
+
+            <div class="big" id="big">--:--:--:--</div>
+
+            <div class="sub">
+              <div class="chip">DAYS <b id="d">--</b></div>
+              <div class="chip">HOURS <b id="h">--</b></div>
+              <div class="chip">MINUTES <b id="m">--</b></div>
+              <div class="chip">SECONDS <b id="s">--</b></div>
+            </div>
+
+            <div class="doomCodeInline">
+              <div class="doomCodeInlineTitle">FOUR-NUMBER RITUAL</div>
+              <div class="doomCodeBox" data-doom-code="inline">
+                <div class="doomCodeInputs">
+                  <input class="doomCodeInput" data-slot="0" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly/>
+                  <input class="doomCodeInput" data-slot="1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+                  <input class="doomCodeInput" data-slot="2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+                  <input class="doomCodeInput" data-slot="3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+                </div>
+                <div class="doomCodeMessage">Type four numbers to appease the clock.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ritual modal -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Ritual">
+    <div class="altar">
+      <div class="altarHead">
+        <div>
+          <h2>RITUAL OF INSCRIPTION</h2>
+          <p>Press <b>R</b> anytime. Press <b>F</b> for fullscreen. Doom triggers automatically at 0.</p>
+        </div>
+        <button class="btn" id="btnClose" title="Close (Esc)">CLOSE</button>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <div class="label">Time of Doom (exact)</div>
+          <input id="dt" type="datetime-local"/>
+        </div>
+
+        <div class="field">
+          <div class="label">Or doom in…</div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+           <input id="mins" type="number" min="0" step="1" value="10"/>
+            <span style="color:rgba(255,255,255,.55); font-family:ui-sans-serif,system-ui; letter-spacing:.08em;">minutes</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label">FOUR-NUMBER RITUAL</div>
+          <div class="doomCodeBox" data-doom-code="altar">
+            <div class="doomCodeInputs">
+              <input class="doomCodeInput" data-slot="0" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly/>
+              <input class="doomCodeInput" data-slot="1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+              <input class="doomCodeInput" data-slot="2" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+              <input class="doomCodeInput" data-slot="3" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="____" autocomplete="off" data-ritual-input="true" readonly hidden/>
+            </div>
+            <div class="doomCodeMessage">Type four numbers to appease the clock.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label">Stop Codes</div>
+          <input id="doomCodeConfig" type="text" inputmode="numeric" pattern="[0-9\\s]*" placeholder="2952 4924 7752 8904" autocomplete="off"/>
+          <div class="fieldHint">Enter four 4-digit sigils separated by spaces. Typing them in any order halts the clock.</div>
+        </div>
+
+        <div class="field">
+          <div class="label">Tone</div>
+          <select id="tone">
+            <option value="abyss">ABYSSAL MIST</option>
+            <option value="tide">BLACK TIDE</option>
+            <option value="ember">DYING EMBERS</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="label">Chant on Doom</div>
+          <select id="chantMode">
+            <option value="whisper">WHISPER</option>
+            <option value="verdict">VERDICT</option>
+            <option value="silence">SILENCE</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modalActions">
+        <button class="btn danger" id="btnForget">ERASE INSCRIPTION</button>
+        <button class="btn" id="btnSetMinutes">SET BY MINUTES</button>
+        <button class="btn primary" id="btnSetExact">SET EXACT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Doom overlay -->
+  <div class="end" id="end">
+    <div class="endBox">
+      <h1 class="endTitle glitch" id="endTitle" data-text="THE VEIL TEARS">THE VEIL TEARS</h1>
+      <p class="endSub" id="endSub">DOOM BEGINS • THE REALM UNRAVELS</p>
+      <div class="chant" id="chant"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const pad2 = (n) => String(n).padStart(2,"0");
+      const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+
+      // DOM
+      const bg = document.getElementById("bg");
+      const fx = document.getElementById("fx");
+      const bctx = bg.getContext("2d");
+      const fctx = fx.getContext("2d");
+
+      const monolith = document.getElementById("monolith");
+      const ringClickable = document.getElementById("ringClickable");
+
+      const modal = document.getElementById("modal");
+      const btnClose = document.getElementById("btnClose");
+      const btnSetExact = document.getElementById("btnSetExact");
+      const btnSetMinutes = document.getElementById("btnSetMinutes");
+      const btnForget = document.getElementById("btnForget");
+
+      const dt = document.getElementById("dt");
+      const mins = document.getElementById("mins");
+      const tone = document.getElementById("tone");
+      const chantMode = document.getElementById("chantMode");
+      const doomCodeConfigInput = document.getElementById("doomCodeConfig");
+
+      const DEFAULT_DOOM_CODES = ["2952","4924","7752","8904"];
+      const DOOM_CODE_BASE_MESSAGES = [
+        "Type four numbers to begin the failsafe.",
+        "It turns out there are three more fours to be typed.",
+        "Two more sigils remain to halt the clock.",
+        "One final four awaits your trembling hand.",
+        "All sigils accepted. The clock may rest."
+      ];
+      let doomCodeTargets = DEFAULT_DOOM_CODES.slice();
+      let doomCodeSlots = doomCodeTargets.map(() => "");
+      let doomCodeBuffer = "";
+      let doomCodeRevealAll = false;
+      const doomCodeRituals = [];
+      let doomCodePreferredContainer = null;
+      let doomCodeMessageOverride = "";
+      let doomCodeMessageTimeout = null;
+      let doomCodeActiveSlot = 0;
+
+      const orb = document.getElementById("orb");
+      const status = document.getElementById("status");
+      const big = document.getElementById("big");
+      const dEl = document.getElementById("d");
+      const hEl = document.getElementById("h");
+      const mEl = document.getElementById("m");
+      const sEl = document.getElementById("s");
+
+      const end = document.getElementById("end");
+      const endTitle = document.getElementById("endTitle");
+      const endSub = document.getElementById("endSub");
+      const chant = document.getElementById("chant");
+
+      // Progress ring
+      const ringProg = document.getElementById("ringProg");
+      const R = 46;
+      const C = 2 * Math.PI * R;
+      ringProg.style.strokeDasharray = `${C}`;
+      ringProg.style.strokeDashoffset = `0`; // start full
+
+      // Storage keys
+      const LS = {
+        target: "eldritch_doom.targetMs",
+        total: "eldritch_doom.totalMs",
+        tone: "eldritch_doom.tone",
+        chant: "eldritch_doom.chantMode",
+        codes: "eldritch_doom.stopCodes"
+      };
+
+      // State
+      let targetMs = null;
+      let totalMs = null;
+      let ended = false;
+      let doomHalted = false;
+      let haltedRemaining = null;
+
+      let mist = [];
+      let shards = [];
+      let tendrils = [];
+      let shockwaves = [];
+
+      function parseDoomCodeList(text){
+        if (!text) return [];
+        return (text.match(/\d{4}/g) || []).slice(0,4);
+      }
+
+      function updateDoomCodeConfigInput(){
+        if (doomCodeConfigInput) doomCodeConfigInput.value = doomCodeTargets.join(" ");
+      }
+
+      function setDoomCodeMessageOverride(text, duration = 0){
+        if (doomCodeMessageTimeout){
+          clearTimeout(doomCodeMessageTimeout);
+          doomCodeMessageTimeout = null;
+        }
+        doomCodeMessageOverride = text || "";
+        if (doomCodeMessageOverride && duration > 0){
+          doomCodeMessageTimeout = setTimeout(() => {
+            doomCodeMessageOverride = "";
+            doomCodeMessageTimeout = null;
+            renderDoomCode();
+          }, duration);
+        }
+        renderDoomCode();
+      }
+
+      function getFirstIncompleteDoomSlot(){
+        const idx = doomCodeSlots.findIndex(code => code.length !== 4);
+        return idx >= 0 ? idx : doomCodeSlots.length - 1;
+      }
+
+      function getBufferSlot(){
+        if (doomCodeActiveSlot != null){
+          if (doomCodeActiveSlot >= 0 && doomCodeActiveSlot < doomCodeSlots.length){
+            if (doomCodeSlots[doomCodeActiveSlot].length !== 4){
+              return doomCodeActiveSlot;
+            }
+          }
+        }
+        return getFirstIncompleteDoomSlot();
+      }
+
+      function setDoomCodeActiveSlot(slot){
+        if (!Number.isInteger(slot)) return;
+        if (slot < 0 || slot >= doomCodeSlots.length) return;
+        if (doomCodeSlots[slot].length === 4) return;
+        doomCodeActiveSlot = slot;
+        doomCodeRevealAll = doomCodeRevealAll || slot > 0;
+        renderDoomCode();
+        focusDoomCodeSlot(slot);
+      }
+
+      function resetDoomCodeState({preserveOverride = false} = {}){
+        doomCodeSlots = doomCodeTargets.map(() => "");
+        doomCodeBuffer = "";
+        doomCodeRevealAll = false;
+        doomCodeActiveSlot = 0;
+        if (!preserveOverride){
+          if (doomCodeMessageTimeout){
+            clearTimeout(doomCodeMessageTimeout);
+            doomCodeMessageTimeout = null;
+          }
+          doomCodeMessageOverride = "";
+        }
+        renderDoomCode();
+      }
+
+      function setDoomCodes(list, {persist = true} = {}){
+        if (!Array.isArray(list) || list.length !== 4) return false;
+        doomCodeTargets = list.map(code => code.slice(0,4));
+        if (persist) localStorage.setItem(LS.codes, doomCodeTargets.join(" "));
+        updateDoomCodeConfigInput();
+        resetDoomCodeState();
+        return true;
+      }
+
+      function renderDoomCode(){
+        if (!doomCodeRituals.length) return;
+        const completed = doomCodeSlots.filter(code => code.length === 4).length;
+        const bufferSlot = getBufferSlot();
+        let message = doomCodeMessageOverride ||
+          DOOM_CODE_BASE_MESSAGES[Math.min(completed, DOOM_CODE_BASE_MESSAGES.length-1)];
+        if (!doomCodeMessageOverride && doomCodeBuffer.length > 0 && doomCodeBuffer.length < 4){
+          message = `Current sigil: ${doomCodeBuffer}`;
+        }
+
+        doomCodeRituals.forEach(({inputs, messageEl}) => {
+          inputs.forEach((input) => {
+            const slot = Number(input.dataset.slot || 0);
+            const showSlot = slot === 0 || doomCodeRevealAll || doomCodeSlots[slot].length === 4 || slot === bufferSlot || slot === doomCodeActiveSlot;
+            input.hidden = !showSlot;
+            if (input.hidden && doomCodeActiveSlot === slot){
+              doomCodeActiveSlot = getFirstIncompleteDoomSlot();
+            }
+            let val = doomCodeSlots[slot];
+            if (!val && slot === bufferSlot) val = doomCodeBuffer;
+            input.value = val;
+            input.classList.toggle("complete", doomCodeSlots[slot].length === 4);
+            const isActive = !input.hidden && doomCodeActiveSlot === slot && doomCodeSlots[slot].length !== 4;
+            input.classList.toggle("active", isActive);
+          });
+          if (messageEl) messageEl.textContent = message;
+        });
+      }
+
+      function focusDoomCodeSlot(slotIndex){
+        if (!doomCodeRituals.length) return;
+        const targetContainer = doomCodePreferredContainer || (doomCodeRituals[0] && doomCodeRituals[0].container);
+        if (!targetContainer) return;
+        const ritual = doomCodeRituals.find(r => r.container === targetContainer) || doomCodeRituals[0];
+        if (!ritual) return;
+        const targetInput = ritual.inputs.find(input => Number(input.dataset.slot || 0) === slotIndex);
+        if (targetInput && !targetInput.hidden) targetInput.focus();
+      }
+
+      function handleDoomCodeDigit(digit){
+        if (!doomCodeRituals.length) return false;
+        if (doomCodeBuffer.length >= 4) return false;
+        doomCodeBuffer += digit;
+        renderDoomCode();
+        focusDoomCodeSlot(getBufferSlot());
+        if (doomCodeBuffer.length < 4) return true;
+
+        doomCodeRevealAll = true;
+        const targetIndex = doomCodeTargets.findIndex((code, idx) => {
+          return code === doomCodeBuffer && doomCodeSlots[idx].length !== 4;
+        });
+
+        if (targetIndex >= 0){
+          doomCodeSlots[targetIndex] = doomCodeBuffer;
+          doomCodeBuffer = "";
+          renderDoomCode();
+          doomCodeActiveSlot = getFirstIncompleteDoomSlot();
+          focusDoomCodeSlot(getBufferSlot());
+          if (doomCodeSlots.every(code => code.length === 4)){
+            handleDoomCodeCompletion();
+          } else {
+            setDoomCodeMessageOverride("Sigil accepted. Continue.", 1600);
+          }
+        } else {
+          doomCodeBuffer = "";
+          doomCodeRevealAll = true;
+          setDoomCodeMessageOverride("Unrecognized sigil. Try again.", 2000);
+        }
+        renderDoomCode();
+        return true;
+      }
+
+      function handleDoomCodeBackspace(){
+        if (!doomCodeRituals.length) return false;
+        if (doomCodeBuffer.length > 0){
+          doomCodeBuffer = doomCodeBuffer.slice(0,-1);
+          renderDoomCode();
+          focusDoomCodeSlot(getBufferSlot());
+          return true;
+        }
+        return false;
+      }
+
+      function haltCountdown(){
+        if (!targetMs) return;
+        haltedRemaining = Math.max(0, targetMs - Date.now());
+        doomHalted = true;
+        document.body.classList.remove("fraying");
+        renderDoomCode();
+        updateUI();
+      }
+
+      function handleDoomCodeCompletion(){
+        const successMessage = "All sigils accepted. The clock is stilled.";
+        haltCountdown();
+        resetDoomCodeState({preserveOverride:true});
+        setDoomCodeMessageOverride(successMessage, 4000);
+      }
+
+      function initDoomCode(){
+        doomCodeRituals.length = 0;
+        const containers = Array.from(document.querySelectorAll("[data-doom-code]"));
+        containers.forEach((container, idx) => {
+          const inputs = Array.from(container.querySelectorAll(".doomCodeInput")).sort((a,b) => Number(a.dataset.slot || 0) - Number(b.dataset.slot || 0));
+          const messageEl = container.querySelector(".doomCodeMessage");
+          inputs.forEach((input) => {
+            input.addEventListener("focus", () => { doomCodePreferredContainer = container; });
+            input.addEventListener("pointerdown", (evt) => {
+              evt.stopPropagation();
+              doomCodePreferredContainer = container;
+              const slot = Number(input.dataset.slot || 0);
+              if (!input.hidden && doomCodeSlots[slot].length !== 4) setDoomCodeActiveSlot(slot);
+            });
+            input.addEventListener("focus", () => {
+              const slot = Number(input.dataset.slot || 0);
+              if (!input.hidden && doomCodeSlots[slot].length !== 4) setDoomCodeActiveSlot(slot);
+            });
+          });
+          container.addEventListener("pointerdown", () => { doomCodePreferredContainer = container; });
+          doomCodeRituals.push({container, inputs, messageEl});
+          if (idx === 0) doomCodePreferredContainer = container;
+        });
+        const saved = (() => {
+          const raw = localStorage.getItem(LS.codes) || "";
+          const parsed = parseDoomCodeList(raw);
+          return parsed.length === 4 ? parsed : DEFAULT_DOOM_CODES.slice();
+        })();
+        setDoomCodes(saved, {persist: false});
+        if (doomCodeConfigInput){
+          updateDoomCodeConfigInput();
+          const applyCustomDoomCodes = () => {
+            const parsed = parseDoomCodeList(doomCodeConfigInput.value);
+            if (parsed.length === 4){
+              setDoomCodes(parsed, {persist:true});
+              setDoomCodeMessageOverride("New sigils recorded.", 1800);
+            } else if (doomCodeConfigInput.value.trim().length){
+              setDoomCodeMessageOverride("Enter four 4-digit codes.", 2200);
+              updateDoomCodeConfigInput();
+            } else {
+              updateDoomCodeConfigInput();
+            }
+          };
+          doomCodeConfigInput.addEventListener("change", applyCustomDoomCodes);
+          doomCodeConfigInput.addEventListener("blur", applyCustomDoomCodes);
+        }
+      }
+
+      function applyTone(t){
+        const r = document.documentElement.style;
+        if (t === "tide"){
+          r.setProperty("--cyan", "rgba(120,255,224,.60)");
+          r.setProperty("--cyan2", "rgba(120,255,224,.22)");
+          r.setProperty("--blood", "rgba(235,65,255,.95)");
+          r.setProperty("--blood2", "rgba(235,65,255,.20)");
+          r.setProperty("--gold", "rgba(120,190,255,.90)");
+          r.setProperty("--gold2", "rgba(120,190,255,.20)");
+        } else if (t === "ember"){
+          r.setProperty("--cyan", "rgba(255,195,95,.85)");
+          r.setProperty("--cyan2", "rgba(255,195,95,.22)");
+          r.setProperty("--blood", "rgba(255,52,52,.95)");
+          r.setProperty("--blood2", "rgba(255,52,52,.22)");
+          r.setProperty("--gold", "rgba(255,140,60,.90)");
+          r.setProperty("--gold2", "rgba(255,140,60,.20)");
+        } else {
+          r.setProperty("--cyan", "rgba(120,255,224,.95)");
+          r.setProperty("--cyan2", "rgba(120,255,224,.35)");
+          r.setProperty("--blood", "rgba(255,52,52,.95)");
+          r.setProperty("--blood2", "rgba(255,52,52,.22)");
+          r.setProperty("--gold", "rgba(255,195,95,.95)");
+          r.setProperty("--gold2", "rgba(255,195,95,.25)");
+        }
+        localStorage.setItem(LS.tone, t);
+      }
+
+      function setOrb(mode){
+        if (mode === "end"){
+          orb.style.background = "var(--blood)";
+          orb.style.boxShadow = "0 0 26px var(--blood2)";
+        } else if (mode === "running"){
+          orb.style.background = "var(--gold)";
+          orb.style.boxShadow = "0 0 22px var(--gold2)";
+        } else {
+          orb.style.background = "var(--cyan)";
+          orb.style.boxShadow = "0 0 20px var(--cyan2)";
+        }
+      }
+
+      function openRitual(){ modal.classList.add("active"); }
+      function closeRitual(){ modal.classList.remove("active"); }
+
+      function load(){
+        const t = localStorage.getItem(LS.target);
+        const tot = localStorage.getItem(LS.total);
+        const toneSaved = localStorage.getItem(LS.tone);
+        const chantSaved = localStorage.getItem(LS.chant);
+
+        if (t && Number.isFinite(+t)) targetMs = +t;
+        totalMs = (tot && Number.isFinite(+tot)) ? +tot : null;
+
+        if (toneSaved){
+          tone.value = toneSaved;
+          applyTone(toneSaved);
+        } else applyTone(tone.value);
+
+        if (chantSaved) chantMode.value = chantSaved;
+
+        if (targetMs){
+          const d = new Date(targetMs);
+          const iso = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+          dt.value = iso;
+        }
+      }
+
+      function save(){
+        if (targetMs) localStorage.setItem(LS.target, String(targetMs));
+        else localStorage.removeItem(LS.target);
+
+        if (totalMs != null) localStorage.setItem(LS.total, String(totalMs));
+        else localStorage.removeItem(LS.total);
+
+        localStorage.setItem(LS.chant, chantMode.value);
+      }
+
+      // Ring shows REMAINING time: 100% -> 0%
+      function setRingRemaining(pctRemaining){
+        const p = clamp(pctRemaining, 0, 100);
+        const offset = C * (1 - p / 100); // full ring at 100 => 0 offset, empty at 0 => C
+        ringProg.style.strokeDashoffset = `${offset}`;
+      }
+
+      function resetDoomVisuals(){
+        ended = false;
+        doomHalted = false;
+        haltedRemaining = null;
+        document.body.classList.remove("doomStarted");
+        document.body.classList.remove("fraying");
+        end.classList.remove("active");
+        fx.style.opacity = "0";
+        monolith.classList.remove("shake");
+        shards = [];
+        tendrils = [];
+        shockwaves = [];
+      }
+
+      function forget(){
+        targetMs = null;
+        totalMs = null;
+        resetDoomVisuals();
+
+        localStorage.removeItem(LS.target);
+        localStorage.removeItem(LS.total);
+
+        setRingRemaining(0);
+        updateUI();
+      }
+
+      function setExact(){
+        if (!dt.value) return;
+        const ms = new Date(dt.value).getTime();
+        if (!Number.isFinite(ms)) return;
+
+        targetMs = ms;
+        const now = Date.now();
+        totalMs = Math.max(1, targetMs - now);
+
+        resetDoomVisuals();
+        save();
+        updateUI();
+        closeRitual();
+      }
+
+      function setMinutes(){
+        const m = +mins.value;
+        if (!Number.isFinite(m) || m < 0) return;
+
+        const now = Date.now();
+        targetMs = now + Math.round(m * 60 * 1000);
+
+        const d = new Date(targetMs);
+        const iso = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+        dt.value = iso;
+
+        totalMs = Math.max(1, targetMs - now);
+
+        resetDoomVisuals();
+        save();
+        updateUI();
+        closeRitual();
+      }
+
+      function updateUI(){
+        if (!targetMs){
+          status.textContent = "AWAITING THE HOUR";
+          setOrb("idle");
+          big.textContent = "--:--:--:--";
+          dEl.textContent = hEl.textContent = mEl.textContent = sEl.textContent = "--";
+          setRingRemaining(0);
+          return;
+        }
+
+        const now = Date.now();
+        const liveRemaining = targetMs - now;
+        const rem = (doomHalted && haltedRemaining != null) ? haltedRemaining : liveRemaining;
+
+        // countdown ring: remaining proportion
+        if (totalMs && totalMs > 0){
+          const remaining = clamp(rem, 0, totalMs);
+          setRingRemaining((remaining / totalMs) * 100);
+        }
+
+        if (doomHalted){
+          document.body.classList.remove("fraying");
+          const safeRem = Math.max(0, rem);
+          const sec = Math.floor(safeRem/1000);
+          const days = Math.floor(sec/86400);
+          const hours = Math.floor((sec%86400)/3600);
+          const minsV = Math.floor((sec%3600)/60);
+          const secs = sec%60;
+
+          dEl.textContent = String(days);
+          hEl.textContent = pad2(hours);
+          mEl.textContent = pad2(minsV);
+          sEl.textContent = pad2(secs);
+          big.textContent = `${pad2(days)}:${pad2(hours)}:${pad2(minsV)}:${pad2(secs)}`;
+          status.textContent = "CLOCK STILLED";
+          setOrb("idle");
+          return;
+        }
+
+        // fraying last 15 seconds (as it approaches doom)
+        if (!ended && rem > 0 && rem <= 15000) document.body.classList.add("fraying");
+        else document.body.classList.remove("fraying");
+
+        if (!ended && rem <= 0){
+          dEl.textContent = "0";
+          hEl.textContent = mEl.textContent = sEl.textContent = "00";
+          big.textContent = "00:00:00:00";
+          setRingRemaining(0);
+          setOrb("end");
+          status.textContent = "THE SEAL BREAKS";
+          return;
+        }
+
+        const sec = Math.floor(rem/1000);
+        const days = Math.floor(sec/86400);
+        const hours = Math.floor((sec%86400)/3600);
+        const minsV = Math.floor((sec%3600)/60);
+        const secs = sec%60;
+
+        dEl.textContent = String(days);
+        hEl.textContent = pad2(hours);
+        mEl.textContent = pad2(minsV);
+        sEl.textContent = pad2(secs);
+
+        big.textContent = `${pad2(days)}:${pad2(hours)}:${pad2(minsV)}:${pad2(secs)}`;
+        status.textContent = "COUNTDOWN TO DOOM";
+        setOrb("running");
+      }
+
+      async function toggleFullscreen(){
+        try{
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          else await document.exitFullscreen();
+        }catch{}
+      }
+
+      function resizeCanvas(){
+        const dpr = Math.max(1, Math.min(2, devicePixelRatio || 1));
+        for (const c of [bg, fx]){
+          c.width = Math.floor(innerWidth * dpr);
+          c.height = Math.floor(innerHeight * dpr);
+          c.style.width = innerWidth + "px";
+          c.style.height = innerHeight + "px";
+          const cctx = c.getContext("2d");
+          cctx.setTransform(dpr,0,0,dpr,0,0);
+        }
+      }
+
+      function seedMist(){
+        mist = [];
+        const count = Math.floor(clamp((innerWidth*innerHeight)/60000, 35, 90));
+        for (let i=0;i<count;i++){
+          mist.push({
+            x: Math.random()*innerWidth,
+            y: Math.random()*innerHeight,
+            r: 120 + Math.random()*260,
+            vx: (-0.14 + Math.random()*0.28),
+            vy: (-0.10 + Math.random()*0.20),
+            a: 0.03 + Math.random()*0.07
+          });
+        }
+      }
+
+      function drawBg(t){
+        bctx.clearRect(0,0,innerWidth,innerHeight);
+
+        const g = bctx.createRadialGradient(innerWidth/2, innerHeight/2, Math.min(innerWidth,innerHeight)*0.15,
+                                            innerWidth/2, innerHeight/2, Math.max(innerWidth,innerHeight)*0.75);
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(1, "rgba(0,0,0,0.62)");
+        bctx.fillStyle = g;
+        bctx.fillRect(0,0,innerWidth,innerHeight);
+
+        const speedMul = document.body.classList.contains("doomStarted") ? 1.9 :
+                         document.body.classList.contains("fraying") ? 1.35 : 1.0;
+
+        bctx.globalCompositeOperation = "screen";
+        for (const p of mist){
+          p.x += p.vx * speedMul;
+          p.y += p.vy * speedMul;
+
+          if (p.x < -p.r) p.x = innerWidth + p.r;
+          if (p.x > innerWidth + p.r) p.x = -p.r;
+          if (p.y < -p.r) p.y = innerHeight + p.r;
+          if (p.y > innerHeight + p.r) p.y = -p.r;
+
+          const gg = bctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+          const a = p.a * (document.body.classList.contains("doomStarted") ? 1.25 : 1.0);
+          gg.addColorStop(0, `rgba(120,255,224,${a})`);
+          gg.addColorStop(1, "rgba(0,0,0,0)");
+          bctx.fillStyle = gg;
+          bctx.beginPath();
+          bctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+          bctx.fill();
+        }
+        bctx.globalCompositeOperation = "source-over";
+
+        const amp = document.body.classList.contains("fraying") ? 0.0014 : 0.0006;
+        const y = (Math.sin(t*amp)*0.5 + 0.5) * innerHeight;
+        bctx.fillStyle = document.body.classList.contains("fraying")
+          ? "rgba(255,195,95,0.020)"
+          : "rgba(255,255,255,0.015)";
+        bctx.fillRect(0, y, innerWidth, document.body.classList.contains("fraying") ? 3 : 2);
+      }
+
+      function spawnEndFx(){
+        shards = [];
+        tendrils = [];
+        shockwaves = [];
+
+        const cx = innerWidth/2;
+        const cy = innerHeight/2;
+
+        shockwaves.push({ x: cx, y: cy, r: 10, life: 0, max: 1200 });
+
+        const count = Math.floor(clamp((innerWidth*innerHeight)/45000, 90, 320));
+        for (let i=0;i<count;i++){
+          const ang = Math.random()*Math.PI*2;
+          const sp = 1 + Math.random()*8.2;
+          shards.push({
+            x: cx + (Math.random()*50-25),
+            y: cy + (Math.random()*50-25),
+            vx: Math.cos(ang)*sp,
+            vy: Math.sin(ang)*sp,
+            r: 1 + Math.random()*3.8,
+            life: 0,
+            max: 320 + Math.random()*260,
+            drag: 0.980 + Math.random()*0.014
+          });
+        }
+
+        const tcount = Math.floor(clamp(innerWidth/200, 5, 12));
+        for (let i=0;i<tcount;i++){
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const x0 = (side < 0) ? -60 : innerWidth + 60;
+          const y0 = innerHeight*(0.22 + Math.random()*0.60);
+          tendrils.push({
+            pts: Array.from({length: 24}, (_,k)=>({
+              x: x0 + side*(k*22),
+              y: y0 + Math.sin(k*0.6 + i)*12
+            })),
+            phase: Math.random()*10,
+            side
+          });
+        }
+      }
+
+      function drawEnd(dt){
+        fctx.clearRect(0,0,innerWidth,innerHeight);
+
+        const vg = fctx.createRadialGradient(innerWidth/2, innerHeight/2, Math.min(innerWidth,innerHeight)*0.06,
+                                             innerWidth/2, innerHeight/2, Math.max(innerWidth,innerHeight)*0.75);
+        vg.addColorStop(0, "rgba(255,52,52,0.18)");
+        vg.addColorStop(1, "rgba(0,0,0,0.78)");
+        fctx.fillStyle = vg;
+        fctx.fillRect(0,0,innerWidth,innerHeight);
+
+        fctx.globalCompositeOperation = "screen";
+        for (const w of shockwaves){
+          w.life += dt;
+          w.r += dt * 0.22;
+          const a = 1 - (w.life / w.max);
+          if (a <= 0) continue;
+
+          fctx.lineWidth = 2.2;
+          fctx.strokeStyle = `rgba(255,52,52,${0.14*a})`;
+          fctx.beginPath();
+          fctx.arc(w.x, w.y, w.r, 0, Math.PI*2);
+          fctx.stroke();
+
+          fctx.lineWidth = 1.0;
+          fctx.strokeStyle = `rgba(120,255,224,${0.10*a})`;
+          fctx.beginPath();
+          fctx.arc(w.x, w.y, w.r*0.86, 0, Math.PI*2);
+          fctx.stroke();
+        }
+        shockwaves = shockwaves.filter(w => w.life < w.max);
+
+        fctx.globalCompositeOperation = "lighter";
+        for (const p of shards){
+          p.life += dt*0.06;
+          p.vx *= p.drag;
+          p.vy *= p.drag;
+          p.vy += 0.04;
+
+          const tx = innerWidth/2, ty = innerHeight*0.86;
+          const dx = tx - p.x;
+          const dy = ty - p.y;
+          const pull = 0.0014;
+          p.vx += dx * pull;
+          p.vy += dy * pull;
+
+          p.x += p.vx;
+          p.y += p.vy;
+
+          const a = 1 - (p.life/p.max);
+          if (a <= 0) continue;
+
+          const rr = p.r * (0.75 + Math.random()*0.55);
+
+          fctx.fillStyle = `rgba(255,52,52,${0.20*a})`;
+          fctx.beginPath();
+          fctx.arc(p.x, p.y, rr*3.4, 0, Math.PI*2);
+          fctx.fill();
+
+          fctx.fillStyle = `rgba(255,195,95,${0.22*a})`;
+          fctx.beginPath();
+          fctx.arc(p.x, p.y, rr, 0, Math.PI*2);
+          fctx.fill();
+        }
+
+        fctx.globalCompositeOperation = "screen";
+        for (const t of tendrils){
+          t.phase += dt*0.0026;
+
+          for (let i=1;i<t.pts.length;i++){
+            const prev = t.pts[i-1];
+            const p = t.pts[i];
+
+            const wig = Math.sin(t.phase + i*0.55) * (6 + i*0.25);
+            p.y += (prev.y - p.y)*0.06 + wig*0.03;
+
+            const targetX = innerWidth/2 + Math.sin(t.phase*0.8)*70;
+            p.x += (targetX - p.x) * 0.003;
+          }
+
+          fctx.beginPath();
+          fctx.moveTo(t.pts[0].x, t.pts[0].y);
+          for (let i=1;i<t.pts.length;i++){
+            const p = t.pts[i];
+            fctx.lineTo(p.x, p.y);
+          }
+          fctx.lineWidth = 2.2;
+          fctx.strokeStyle = "rgba(120,255,224,0.10)";
+          fctx.stroke();
+
+          fctx.lineWidth = 1.2;
+          fctx.strokeStyle = "rgba(255,52,52,0.11)";
+          fctx.stroke();
+        }
+        fctx.globalCompositeOperation = "source-over";
+
+        shards = shards.filter(p => p.life < p.max);
+      }
+
+      function setChantText(){
+        const mode = chantMode.value;
+        if (mode === "silence"){ chant.textContent = ""; return; }
+        if (mode === "verdict"){
+          chant.textContent =
+            "VERDICT:\n" +
+            "• The calendar was a lie.\n" +
+            "• The hours were borrowed.\n" +
+            "• Your seconds have been reclaimed.\n" +
+            "— DO NOT LOOK BEHIND THE VEIL.";
+          return;
+        }
+        chant.textContent =
+          "ph’nglui mglw’nafh…\n" +
+          "the clock reads you back.\n" +
+          "the realm is thin.\n" +
+          "the seal is breaking.\n" +
+          "…listen.";
+      }
+
+      // DOOM STARTS AUTOMATICALLY AT 0 (no Space required)
+      function triggerDoomStart(){
+        if (ended) return;
+        ended = true;
+
+        document.body.classList.add("doomStarted");
+        document.body.classList.remove("fraying");
+
+        fx.style.opacity = "1";
+        end.classList.add("active");
+        monolith.classList.add("shake");
+        setOrb("end");
+
+        setRingRemaining(0);
+
+        const t = tone.value;
+        if (t === "tide"){
+          endTitle.textContent = "THE BLACK TIDE";
+          endTitle.setAttribute("data-text", "THE BLACK TIDE");
+          endSub.textContent = "THE SEA ENTERS THE SKY • FORM IS ABANDONED";
+        } else if (t === "ember"){
+          endTitle.textContent = "ASHES OF HOURS";
+          endTitle.setAttribute("data-text", "ASHES OF HOURS");
+          endSub.textContent = "THE LAST SECOND BURNS • AND DOES NOT RETURN";
+        } else {
+          endTitle.textContent = "THE VEIL TEARS";
+          endTitle.setAttribute("data-text", "THE VEIL TEARS");
+          endSub.textContent = "DOOM BEGINS • THE REALM UNRAVELS";
+        }
+
+        setChantText();
+        spawnEndFx();
+      }
+
+      // Loop
+      let last = performance.now();
+      function loop(t){
+        const dtm = t - last;
+        last = t;
+
+        drawBg(t);
+        updateUI();
+
+        if (targetMs && !ended && !doomHalted){
+          const rem = targetMs - Date.now();
+          if (rem <= 0) triggerDoomStart();
+        }
+
+        if (ended) drawEnd(dtm);
+        requestAnimationFrame(loop);
+      }
+
+      // Events
+      btnClose.addEventListener("click", closeRitual);
+      btnSetExact.addEventListener("click", setExact);
+      btnSetMinutes.addEventListener("click", setMinutes);
+      btnForget.addEventListener("click", () => { forget(); closeRitual(); });
+
+      tone.addEventListener("change", () => applyTone(tone.value));
+      chantMode.addEventListener("change", () => localStorage.setItem(LS.chant, chantMode.value));
+
+      ringClickable.addEventListener("dblclick", openRitual);
+
+      window.addEventListener("keydown", (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toLowerCase() : "";
+        const ritualFocus = (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ritualInput === "true");
+        const typing = !ritualFocus && (tag === "input" || tag === "select" || tag === "textarea");
+
+        if (e.key === "Escape") closeRitual();
+        if (!typing){
+          if (/^[0-9]$/.test(e.key)){
+            if (handleDoomCodeDigit(e.key)){
+              e.preventDefault();
+              return;
+            }
+          } else if (e.key === "Backspace"){
+            if (handleDoomCodeBackspace()){
+              e.preventDefault();
+              return;
+            }
+          }
+        }
+        if (typing) return;
+
+        if (e.key.toLowerCase() === "r") openRitual();
+        if (e.key.toLowerCase() === "f") toggleFullscreen();
+      });
+
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        seedMist();
+      });
+
+      // Init
+      resizeCanvas();
+      seedMist();
+      initDoomCode();
+      load();
+      applyTone(tone.value);
+      setOrb(targetMs ? "running" : "idle");
+      setRingRemaining(targetMs ? 100 : 0);
+      updateUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
